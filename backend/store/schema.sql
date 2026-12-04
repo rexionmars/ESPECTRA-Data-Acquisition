@@ -1,4 +1,4 @@
--- Schema do banco de coleta de carcaças (PAVIC/UFPI).
+-- Schema do banco de coleta de carcaças.
 -- Princípio central: o pareamento imagem<->animal<->grau vive AQUI, nunca no nome do arquivo.
 -- Isso torna estruturalmente impossível o erro da coleta anterior (pareamento reconstruído
 -- por ordem de arquivo sem verificação).

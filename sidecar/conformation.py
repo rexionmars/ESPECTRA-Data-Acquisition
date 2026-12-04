@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sidecar de conformação: convexidade integral do perfil da carcaça.
 
-Porta o método do experimento integral_invariant_conformation (PAVIC/UFPI):
+Porta o método do experimento integral_invariant_conformation:
 transcrição da norma EUROP/MAPA de conformação — "perfis convexos = boa
 musculosidade; côncavos, osso aparente = ruim" — como uma medida geométrica,
 INVARIANTE a rotação/translação/escala/iluminação e SEM treino.

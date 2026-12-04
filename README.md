@@ -114,5 +114,5 @@ the manual.
 
 ## License
 
-Copyright (C) 2026 PAVIC/UFPI. Licensed under the GNU Affero General Public
-License v3.0 (AGPL-3.0); see [LICENSE](LICENSE).
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0); see
+[LICENSE](LICENSE).

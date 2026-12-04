@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sidecar de inferência (torch) para o app Go/Wails.
 
-Roda os modelos treinados na pesquisa (PAVIC/UFPI) sobre uma imagem de carcaça:
+Roda os modelos treinados na pesquisa sobre uma imagem de carcaça:
 
   1. Segmentação de gordura  (fat_binary)   — ColorNaming LUT + CNN decoder.
      Resultado VALIDADO pela pesquisa (IoU ~0.92). Produz máscara de gordura e
