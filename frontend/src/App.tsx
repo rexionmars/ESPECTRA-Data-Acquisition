@@ -14,6 +14,7 @@ import { AnalisePage } from "@/pages/AnalisePage";
 import { AvaliacaoPage } from "@/pages/AvaliacaoPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { ImportarPage } from "@/pages/ImportarPage";
+import { MarblingPage } from "@/pages/MarblingPage";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import type { GlobalStats } from "@/lib/api";
@@ -157,6 +158,7 @@ function ViewRouter({
   // root objects
   if (obj.type === "live") return <LiveMonitor />;
   if (obj.type === "import") return <ImportarPage />;
+  if (obj.type === "marbling") return <MarblingPage onChanged={onChanged} />;
   if (obj.type === "dashboard") return <DashboardPage />;
 
   // batch

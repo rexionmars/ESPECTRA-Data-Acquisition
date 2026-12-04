@@ -33,6 +33,9 @@ var realtimeSidecarPy string
 //go:embed sidecar/conformation.py
 var conformationSidecarPy string
 
+//go:embed sidecar/marbling.py
+var marblingSidecarPy string
+
 // App é o struct exposto ao frontend via o bridge Wails. Cada método público
 // vira uma função async tipada em window.go.main.App no React.
 type App struct {
@@ -44,6 +47,7 @@ type App struct {
 	inference    *capture.Inference
 	realtime     *capture.Realtime
 	conformation *capture.Conformation
+	marbling     *capture.Marbling
 }
 
 func NewApp() *App {
@@ -104,6 +108,13 @@ func (a *App) startup(ctx context.Context) {
 		runtime.LogErrorf(ctx, "extrair sidecar de conformação: %v", err)
 	}
 	a.conformation = capture.NewConformation(pythonBin(), confScript)
+
+	// Sidecar de marmoreio (métricas de partículas — CV puro).
+	marbScript := filepath.Join(root, "marbling.py")
+	if err := os.WriteFile(marbScript, []byte(marblingSidecarPy), 0o644); err != nil {
+		runtime.LogErrorf(ctx, "extrair sidecar de marmoreio: %v", err)
+	}
+	a.marbling = capture.NewMarbling(pythonBin(), marbScript, modelWeightsDir())
 }
 
 // modelWeightsDir localiza a pasta model/weights (dev ou empacotado).
@@ -151,15 +162,46 @@ func (a *App) shutdown(ctx context.Context) {
 	if a.conformation != nil {
 		a.conformation.Shutdown()
 	}
+	if a.marbling != nil {
+		a.marbling.Shutdown()
+	}
 	if a.store != nil {
 		a.store.Close()
 	}
 }
 
-// pythonBin resolve o interpretador Python (respeita CARCASS_PYTHON se definido).
+// pythonBin resolve o interpretador Python.
+// Ordem: CARCASS_PYTHON → .venv do projeto → python3 no PATH.
 func pythonBin() string {
 	if p := os.Getenv("CARCASS_PYTHON"); p != "" {
 		return p
+	}
+	// Prefer the repo venv (has torch/scipy) when running from source / wails dev.
+	candidates := []string{
+		filepath.Join(".", ".venv", "bin", "python"),
+		filepath.Join(".", ".venv", "bin", "python3"),
+	}
+	if exe, err := os.Executable(); err == nil {
+		// build/bin/app.app/... → walk up looking for .venv next to go.mod
+		dir := filepath.Dir(exe)
+		for i := 0; i < 8; i++ {
+			v := filepath.Join(dir, ".venv", "bin", "python")
+			if _, err := os.Stat(v); err == nil {
+				return v
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	for _, c := range candidates {
+		if abs, err := filepath.Abs(c); err == nil {
+			if _, err := os.Stat(abs); err == nil {
+				return abs
+			}
+		}
 	}
 	return "python3"
 }
@@ -306,6 +348,16 @@ func (a *App) ImageDataURL(relPath string) (string, error) {
 func (a *App) ChooseDirectory() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Escolher pasta de imagens para importar",
+	})
+}
+
+// ChooseImageFile abre o seletor nativo de um arquivo de imagem (corte para marbling).
+func (a *App) ChooseImageFile() (string, error) {
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Choose cut image for marbling",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Images", Pattern: "*.jpg;*.jpeg;*.png;*.webp;*.tif;*.tiff"},
+		},
 	})
 }
 
@@ -727,6 +779,9 @@ type AnalysisResult struct {
 	// Conformação (convexidade integral)
 	Conformation    *capture.ConformResult `json:"conformation"`
 	ConformationURL string                 `json:"conformationUrl"`
+	// Marbling (métricas objetivas de IMF)
+	Marbling    *capture.MarblingResult `json:"marbling"`
+	MarblingURL string                  `json:"marblingUrl"`
 }
 
 // RunInference roda os modelos numa imagem já pareada (imageID) e devolve
@@ -773,10 +828,10 @@ func (a *App) RunInference(imageID int64, runGrade bool) (AnalysisResult, error)
 		}
 	}
 
-	// Conformação: roda sobre a carcaça recortada (fundo preto) que a inferência
-	// já produziu. Só faz sentido se o fundo foi removido (silhueta limpa).
+	// Conformação: silhueta da carcaça — só em fotos de superfície (não corte).
 	var conf *capture.ConformResult
-	if a.conformation != nil && res.CarcassPath != "" && res.BackgroundRemoved {
+	isCut := capture.IsCutView(img.View)
+	if !isCut && a.conformation != nil && res.CarcassPath != "" && res.BackgroundRemoved {
 		cr := a.conformation.Conform(res.CarcassPath, outDir, prefix)
 		if cr.OK {
 			conf = &cr
@@ -791,15 +846,159 @@ func (a *App) RunInference(imageID int64, runGrade bool) (AnalysisResult, error)
 		}
 	}
 
+	// Marbling IMF: só em corte — pipeline Lab próprio (não fat_binary).
+	var marb *capture.MarblingResult
+	if isCut && a.marbling != nil {
+		mr := a.marbling.Analyze(absImage, outDir, prefix, img.View)
+		if mr.OK {
+			marb = &mr
+			out.Marbling = &mr
+			if mr.MapPath != "" {
+				if url, err := readAsDataURL(mr.MapPath); err == nil {
+					out.MarblingURL = url
+				}
+			}
+		} else {
+			runtime.LogErrorf(a.ctx, "marbling img %d falhou: %s", imageID, mr.Error)
+		}
+	}
+
 	// persiste o resultado (para tabela/estatística e para não reanalisar)
-	a.persistAnalysis(imageID, img.CarcassID, res, conf)
+	a.persistAnalysis(imageID, img.CarcassID, res, conf, marb)
 
 	runtime.LogInfof(a.ctx, "inferência img %d: %.1f%% gordura (fundo removido: %v)",
 		imageID, res.FatPercent, res.BackgroundRemoved)
 	return out, nil
 }
 
-func (a *App) persistAnalysis(imageID, carcassID int64, res capture.InferenceResult, conf *capture.ConformResult) {
+// AnalyzeMarbling é o entry point do módulo Marbling: exige imagem de corte
+// e roda segmentação IMF própria (CIE Lab) — sem o modelo fat_binary de carcaça.
+// MarblingSampleView é a amostra + data URLs prontas para o frontend.
+type MarblingSampleView struct {
+	store.MarblingSample
+	RGBURL string `json:"rgbUrl"`
+	MapURL string `json:"mapUrl"`
+}
+
+func (a *App) marblingView(m store.MarblingSample) MarblingSampleView {
+	v := MarblingSampleView{MarblingSample: m}
+	if m.RGBPath != "" {
+		if url, err := readAsDataURL(filepath.Join(a.files.Root(), m.RGBPath)); err == nil {
+			v.RGBURL = url
+		}
+	}
+	if m.MapPath != "" {
+		if url, err := readAsDataURL(filepath.Join(a.files.Root(), m.MapPath)); err == nil {
+			v.MapURL = url
+		}
+	}
+	return v
+}
+
+// CreateMarblingSample importa um corte AVULSO (sem carcaça). É a porta de
+// entrada do módulo autônomo: upload → registro → análise sob demanda.
+func (a *App) CreateMarblingSample(srcPath, label string) (MarblingSampleView, error) {
+	var out MarblingSampleView
+	if err := a.ready(); err != nil {
+		return out, err
+	}
+	if srcPath == "" {
+		return out, fmt.Errorf("choose a cut image")
+	}
+	rel, sha, err := a.files.CopyMarblingFile(srcPath)
+	if err != nil {
+		return out, fmt.Errorf("import cut: %w", err)
+	}
+	if label == "" {
+		label = filepath.Base(srcPath)
+	}
+	m, err := a.store.CreateMarblingSample(store.MarblingSample{
+		Label:   label,
+		RGBPath: rel,
+		SHA256:  sha,
+	})
+	if err != nil {
+		_ = a.files.RemoveFile(rel)
+		return out, err
+	}
+	return a.marblingView(m), nil
+}
+
+// ListMarblingSamples devolve todas as amostras do módulo (com thumbnails).
+func (a *App) ListMarblingSamples() ([]MarblingSampleView, error) {
+	out := []MarblingSampleView{}
+	if err := a.ready(); err != nil {
+		return out, err
+	}
+	samples, err := a.store.ListMarblingSamples()
+	if err != nil {
+		return out, err
+	}
+	for _, m := range samples {
+		out = append(out, a.marblingView(m))
+	}
+	return out, nil
+}
+
+// AnalyzeMarblingSample roda o pipeline de IMF (rembg + segmentação Lab) numa
+// amostra avulsa e persiste as métricas. Nenhuma carcaça envolvida.
+func (a *App) AnalyzeMarblingSample(id int64) (MarblingSampleView, error) {
+	var out MarblingSampleView
+	if err := a.ready(); err != nil {
+		return out, err
+	}
+	if a.marbling == nil {
+		return out, fmt.Errorf("marbling not initialized")
+	}
+	m, err := a.store.GetMarblingSample(id)
+	if err != nil {
+		return out, fmt.Errorf("sample not found: %w", err)
+	}
+	absImage := filepath.Join(a.files.Root(), m.RGBPath)
+	outDir := filepath.Join(a.files.Root(), "images", "marbling", "analysis")
+	prefix := fmt.Sprintf("sample%d", id)
+
+	// view "cut" satisfaz o gate IsCutView do sidecar (amostra já é um corte).
+	mr := a.marbling.Analyze(absImage, outDir, prefix, "cut")
+	if !mr.OK {
+		return out, fmt.Errorf("marbling failed: %s", mr.Error)
+	}
+	relMap := ""
+	if mr.MapPath != "" {
+		relMap, _ = filepath.Rel(a.files.Root(), mr.MapPath)
+	}
+	imf, meanA, stdA, unif := mr.IMFAreaPercent, mr.MeanParticleArea, mr.ParticleSizeStd, mr.SpatialUniformity
+	n := mr.ParticleCount
+	m.MapPath = relMap
+	m.IMFAreaPercent = &imf
+	m.ParticleN = &n
+	m.MeanParticleArea = &meanA
+	m.ParticleSizeStd = &stdA
+	m.SpatialUniformity = &unif
+	m.Experimental = mr.Experimental
+	if err := a.store.UpdateMarblingMetrics(m); err != nil {
+		return out, err
+	}
+	m.Analyzed = true
+	runtime.LogInfof(a.ctx, "marbling sample %d: IMF %.1f%% n=%d", id, mr.IMFAreaPercent, mr.ParticleCount)
+	return a.marblingView(m), nil
+}
+
+// DeleteMarblingSample remove a amostra e seus arquivos em disco.
+func (a *App) DeleteMarblingSample(id int64) error {
+	if err := a.ready(); err != nil {
+		return err
+	}
+	m, err := a.store.DeleteMarblingSample(id)
+	if err != nil {
+		return err
+	}
+	_ = a.files.RemoveFile(m.RGBPath)
+	_ = a.files.RemoveFile(m.MapPath)
+	return nil
+}
+
+func (a *App) persistAnalysis(imageID, carcassID int64, res capture.InferenceResult, conf *capture.ConformResult, marb *capture.MarblingResult) {
 	probsJSON := ""
 	if len(res.FinishingProbs) > 0 {
 		if b, err := json.Marshal(res.FinishingProbs); err == nil {
@@ -838,6 +1037,20 @@ func (a *App) persistAnalysis(imageID, carcassID int64, res capture.InferenceRes
 		if conf.MapPath != "" {
 			rel, _ := filepath.Rel(a.files.Root(), conf.MapPath)
 			rec.ConformationMap = rel
+		}
+	}
+	if marb != nil {
+		imf, meanA, stdA, unif := marb.IMFAreaPercent, marb.MeanParticleArea, marb.ParticleSizeStd, marb.SpatialUniformity
+		n := marb.ParticleCount
+		rec.IMFAreaPercent = &imf
+		rec.MarblingParticleN = &n
+		rec.MeanParticleArea = &meanA
+		rec.ParticleSizeStd = &stdA
+		rec.SpatialUniformity = &unif
+		rec.MarblingExperimental = marb.Experimental
+		if marb.MapPath != "" {
+			rel, _ := filepath.Rel(a.files.Root(), marb.MapPath)
+			rec.MarblingMap = rel
 		}
 	}
 	a.store.UpsertAnalysis(rec)
@@ -886,6 +1099,7 @@ type AnalysisRow struct {
 	store.Analysis
 	OverlayURL      string `json:"overlayUrl"`
 	ConformationURL string `json:"conformationUrl"`
+	MarblingURL     string `json:"marblingUrl"`
 }
 
 // ListAnalyses devolve as análises de um lote (0 = todos), com overlay em data URL.
@@ -908,6 +1122,11 @@ func (a *App) ListAnalyses(batchID int64) ([]AnalysisRow, error) {
 		if it.ConformationMap != "" {
 			if url, err := readAsDataURL(filepath.Join(a.files.Root(), it.ConformationMap)); err == nil {
 				row.ConformationURL = url
+			}
+		}
+		if it.MarblingMap != "" {
+			if url, err := readAsDataURL(filepath.Join(a.files.Root(), it.MarblingMap)); err == nil {
+				row.MarblingURL = url
 			}
 		}
 		out = append(out, row)

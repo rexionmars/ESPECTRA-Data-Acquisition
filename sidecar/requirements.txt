@@ -9,6 +9,13 @@ scipy>=1.10          # carregar a LUT ColorNaming (.mat)
 rembg>=2.0           # remoção de fundo (U²-Net) — separa carcaça do fundo antes da análise
 onnxruntime>=1.16    # backend do rembg
 
+# --- Treino de marmoreio (sidecar/marbling_ml/): U-Net de IMF ---
+#   Já cobertos acima: torch, numpy, opencv-python.
+#   SAM2 é OPCIONAL (assistência à rotulagem). Instale só se for usá-lo:
+#     pip install "git+https://github.com/facebookresearch/sam2.git"
+#   e baixe um checkpoint (ex.: sam2.1_hiera_small.pt) + o .yaml correspondente.
+#   Sem SAM2 o prelabel.py usa o rembg para o ROI (funciona).
+
 # --- Kinect v2 (requer libfreenect2 no sistema): ---
 #   macOS:  brew install libfreenect2
 #   Ubuntu: siga https://github.com/OpenKinect/libfreenect2

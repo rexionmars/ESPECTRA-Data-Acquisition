@@ -1,7 +1,7 @@
 // Open MCT-style navigation model: domain objects in a tree, and
 // "views" (ways to view/act on) the selected object.
 
-export type ObjType = "root" | "import" | "dashboard" | "live" | "batch" | "carcass";
+export type ObjType = "root" | "import" | "dashboard" | "live" | "marbling" | "batch" | "carcass";
 
 export interface DomainObject {
   type: ObjType;
@@ -13,7 +13,7 @@ export interface DomainObject {
   imageCount?: number;
 }
 
-export type ViewKey = "overview" | "images" | "analysis" | "grading" | "import" | "dashboard" | "live";
+export type ViewKey = "overview" | "images" | "analysis" | "marbling" | "grading" | "import" | "dashboard" | "live";
 
 export interface ViewDef {
   key: ViewKey;
@@ -42,6 +42,8 @@ export function viewsFor(obj: DomainObject | null): ViewDef[] {
       return [{ key: "dashboard", label: "Dashboard" }];
     case "live":
       return [{ key: "live", label: "Live monitor" }];
+    case "marbling":
+      return [{ key: "marbling", label: "Marbling" }];
     default:
       return [{ key: "overview", label: "Overview" }];
   }

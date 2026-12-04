@@ -82,7 +82,9 @@ export function AnalisePage({ batchId, focusCarcassId }: { batchId: number | nul
     const header = [
       "physical_tag", "fat_percent", "background_removed", "finishing_class",
       "eg_value", "conv_leg", "conv_loin", "conv_shoulder", "conformation_index",
-      "conformation_grade_estimate", "fat_thickness_mm", "gr_measure_mm",
+      "conformation_grade_estimate", "imf_area_percent", "marbling_particle_n",
+      "mean_particle_area", "particle_size_std", "spatial_uniformity",
+      "marbling_experimental", "fat_thickness_mm", "gr_measure_mm",
       "loin_eye_area_cm2", "analyzed_at",
     ];
     const lines = rows.map((r) =>
@@ -91,6 +93,9 @@ export function AnalisePage({ batchId, focusCarcassId }: { batchId: number | nul
         r.finishingClass, r.egValue ?? "",
         r.convPerna ?? "", r.convLombo ?? "", r.convPaleta ?? "",
         r.conformationIndex ?? "", r.conformationGrade,
+        r.imfAreaPercent ?? "", r.marblingParticleN ?? "",
+        r.meanParticleArea ?? "", r.particleSizeStd ?? "", r.spatialUniformity ?? "",
+        r.marblingExperimental ? 1 : 0,
         r.fatThicknessMm ?? "", r.grMeasureMm ?? "", r.loinEyeAreaCm2 ?? "", r.analyzedAt,
       ].join(",")
     );

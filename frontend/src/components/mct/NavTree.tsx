@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ChevronRight, Layers, FolderInput, LayoutDashboard, Beef, Radio, Plus } from "lucide-react";
+import { ChevronRight, Layers, FolderInput, LayoutDashboard, Beef, Radio, Plus, Droplets } from "lucide-react";
 import { api } from "@/lib/api";
 import type { DomainObject } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -90,6 +90,7 @@ export function NavTree({
   const roots: DomainObject[] = [
     { type: "live", id: "live", name: "Live monitor" },
     { type: "import", id: "import", name: "Import images" },
+    { type: "marbling", id: "marbling", name: "Marbling" },
     { type: "dashboard", id: "dashboard", name: "Project dashboard" },
   ];
 
@@ -103,7 +104,15 @@ export function NavTree({
             obj={r}
             depth={0}
             selected={selected?.id === r.id}
-            icon={r.type === "live" ? Radio : r.type === "import" ? FolderInput : LayoutDashboard}
+            icon={
+              r.type === "live"
+                ? Radio
+                : r.type === "import"
+                  ? FolderInput
+                  : r.type === "marbling"
+                    ? Droplets
+                    : LayoutDashboard
+            }
             onClick={() => onSelect(r)}
           />
         ))}

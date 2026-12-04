@@ -52,6 +52,13 @@ func (s *Store) migrate() {
 		`ALTER TABLE analyses ADD COLUMN conformation_grade TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE analyses ADD COLUMN conformation_conf REAL`,
 		`ALTER TABLE analyses ADD COLUMN conformation_map TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE analyses ADD COLUMN imf_area_percent REAL`,
+		`ALTER TABLE analyses ADD COLUMN marbling_particle_n INTEGER`,
+		`ALTER TABLE analyses ADD COLUMN mean_particle_area REAL`,
+		`ALTER TABLE analyses ADD COLUMN particle_size_std REAL`,
+		`ALTER TABLE analyses ADD COLUMN spatial_uniformity REAL`,
+		`ALTER TABLE analyses ADD COLUMN marbling_map TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE analyses ADD COLUMN marbling_experimental INTEGER NOT NULL DEFAULT 1`,
 	}
 	for _, c := range cols {
 		s.db.Exec(c) // erro ignorado: coluna já existe

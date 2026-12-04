@@ -121,6 +121,59 @@ func (fs *FileStore) CopyFile(batchID int64, tag, srcPath string) (relPath, sha 
 	return relPath, sha, nil
 }
 
+// CopyMarblingFile copia um corte externo para images/marbling/ (módulo autônomo,
+// não pareado a carcaça). Devolve (relPath, sha256).
+func (fs *FileStore) CopyMarblingFile(srcPath string) (relPath, sha string, err error) {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return "", "", fmt.Errorf("open source: %w", err)
+	}
+	defer src.Close()
+
+	h := sha256.New()
+	tmp, err := os.CreateTemp(fs.root, ".marbling-*")
+	if err != nil {
+		return "", "", fmt.Errorf("temp: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+
+	w := io.MultiWriter(tmp, h)
+	if _, err := io.Copy(w, src); err != nil {
+		tmp.Close()
+		return "", "", fmt.Errorf("copy bytes: %w", err)
+	}
+	tmp.Close()
+	sha = hex.EncodeToString(h.Sum(nil))
+
+	ext := strings.ToLower(filepath.Ext(srcPath))
+	if ext == "" {
+		ext = ".jpg"
+	}
+	dir := filepath.Join("images", "marbling")
+	if err := os.MkdirAll(filepath.Join(fs.root, dir), 0o755); err != nil {
+		return "", "", fmt.Errorf("create marbling folder: %w", err)
+	}
+	name := "cut_" + uuid.NewString() + ext
+	relPath = filepath.Join(dir, name)
+	if err := os.Rename(tmpName, filepath.Join(fs.root, relPath)); err != nil {
+		return "", "", fmt.Errorf("move file: %w", err)
+	}
+	return relPath, sha, nil
+}
+
+// RemoveFile apaga um arquivo (caminho relativo a root). Ignora inexistente.
+func (fs *FileStore) RemoveFile(relPath string) error {
+	if relPath == "" {
+		return nil
+	}
+	err := os.Remove(filepath.Join(fs.root, relPath))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 // HashFile calcula o sha256 de um arquivo sem copiá-lo (para checagem de dedup no scan).
 func HashFile(path string) (string, error) {
 	f, err := os.Open(path)

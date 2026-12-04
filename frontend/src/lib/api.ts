@@ -174,6 +174,14 @@ export interface Analysis {
   conformationGrade: string;
   conformationConf: number | null;
   conformationMap: string;
+  // Marbling — objective IMF metrics (not commercial BMS grade)
+  imfAreaPercent: number | null;
+  marblingParticleN: number | null;
+  meanParticleArea: number | null;
+  particleSizeStd: number | null;
+  spatialUniformity: number | null;
+  marblingMap: string;
+  marblingExperimental: boolean;
   analyzedAt: string;
   physicalTag: string;
   stratum: string;
@@ -181,11 +189,13 @@ export interface Analysis {
   fatThicknessMm: number | null;
   grMeasureMm: number | null;
   loinEyeAreaCm2: number | null;
+  imageView: string;
 }
 
 export interface AnalysisRow extends Analysis {
   overlayUrl: string;
   conformationUrl: string;
+  marblingUrl: string;
 }
 
 export interface CarcassGradeRow {
@@ -252,7 +262,42 @@ export interface AnalysisResult {
   egValue: number;
   conformation?: ConformResult | null;
   conformationUrl: string;
+  marbling?: MarblingResult | null;
+  marblingUrl: string;
   error?: string;
+}
+
+export interface MarblingResult {
+  ok: boolean;
+  imfAreaPercent: number;
+  particleCount: number;
+  meanParticleArea: number;
+  particleSizeStd: number;
+  spatialUniformity: number;
+  mapPath: string;
+  experimental: boolean;
+  error?: string;
+}
+
+// Amostra do módulo autônomo de marmoreio (corte avulso, sem carcaça).
+export interface MarblingSample {
+  id: number;
+  label: string;
+  rgbPath: string;
+  sha256: string;
+  carcassId: number | null;
+  mapPath: string;
+  imfAreaPercent: number | null;
+  particleN: number | null;
+  meanParticleArea: number | null;
+  particleSizeStd: number | null;
+  spatialUniformity: number | null;
+  experimental: boolean;
+  analyzed: boolean;
+  createdAt: string;
+  analyzedAt: string;
+  rgbUrl: string;
+  mapUrl: string;
 }
 
 // Formato da ponte gerada pelo Wails.
@@ -266,6 +311,7 @@ type GoApp = {
   ListImages(carcassId: number): Promise<Image[]>;
   ImageDataURL(relPath: string): Promise<string>;
   ChooseDirectory(): Promise<string>;
+  ChooseImageFile(): Promise<string>;
   ScanImportDir(dir: string): Promise<ScannedFile[]>;
   ImportImage(carcassId: number, srcPath: string, view: string): Promise<Image>;
   ImportImageAsNewCarcass(batchId: number, srcPath: string): Promise<Carcass>;
@@ -286,6 +332,10 @@ type GoApp = {
   GlobalStats(): Promise<GlobalStats>;
   InferenceProbe(): Promise<InferenceProbe>;
   RunInference(imageId: number, runGrade: boolean): Promise<AnalysisResult>;
+  CreateMarblingSample(srcPath: string, label: string): Promise<MarblingSample>;
+  ListMarblingSamples(): Promise<MarblingSample[]>;
+  AnalyzeMarblingSample(id: number): Promise<MarblingSample>;
+  DeleteMarblingSample(id: number): Promise<void>;
   AnalyzeBatch(batchId: number, runGrade: boolean, reanalyze: boolean): Promise<number>;
   ListAnalyses(batchId: number): Promise<AnalysisRow[]>;
   ListCarcassGrades(batchId: number): Promise<CarcassGradeRow[]>;
@@ -321,6 +371,7 @@ export const api = {
   listImages: (carcassId: number) => app().ListImages(carcassId),
   imageDataURL: (relPath: string) => app().ImageDataURL(relPath),
   chooseDirectory: () => app().ChooseDirectory(),
+  chooseImageFile: () => app().ChooseImageFile(),
   scanImportDir: (dir: string) => app().ScanImportDir(dir),
   importImage: (carcassId: number, srcPath: string, view: string) =>
     app().ImportImage(carcassId, srcPath, view),
@@ -346,6 +397,11 @@ export const api = {
   globalStats: () => app().GlobalStats(),
   inferenceProbe: () => app().InferenceProbe(),
   runInference: (imageId: number, runGrade: boolean) => app().RunInference(imageId, runGrade),
+  createMarblingSample: (srcPath: string, label: string) =>
+    app().CreateMarblingSample(srcPath, label),
+  listMarblingSamples: () => app().ListMarblingSamples(),
+  analyzeMarblingSample: (id: number) => app().AnalyzeMarblingSample(id),
+  deleteMarblingSample: (id: number) => app().DeleteMarblingSample(id),
   analyzeBatch: (batchId: number, runGrade: boolean, reanalyze: boolean) =>
     app().AnalyzeBatch(batchId, runGrade, reanalyze),
   listAnalyses: (batchId: number) => app().ListAnalyses(batchId),

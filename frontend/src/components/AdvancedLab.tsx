@@ -26,6 +26,10 @@ const LABELS: Record<string, string> = {
   convLombo: "conv loin",
   convPaleta: "conv shldr",
   conformationIndex: "conv index",
+  imfAreaPercent: "IMF area %",
+  marblingParticleN: "n particles",
+  meanParticleArea: "mean particle",
+  spatialUniformity: "marbling unif.",
   fatThicknessMm: "fat mm",
   grMeasureMm: "GR mm",
   loinEyeAreaCm2: "LEA cm²",
@@ -36,6 +40,11 @@ const LABELS: Record<string, string> = {
 };
 
 const EXPERIMENTAL = new Set(["egValue", "modelFinishing", "modelConformation"]);
+
+const CUT_VIEWS = new Set(["ribeye", "loin", "lombo", "olho", "cut", "beef"]);
+function isCutView(v: string | undefined) {
+  return CUT_VIEWS.has((v || "").toLowerCase());
+}
 
 type GroupBy = "stratum" | "treatment";
 
@@ -268,6 +277,18 @@ function buildSeries(
     convLombo: rows.map((r) => r.convLombo),
     convPaleta: rows.map((r) => r.convPaleta),
     conformationIndex: rows.map((r) => r.conformationIndex),
+    imfAreaPercent: rows.map((r) =>
+      isCutView(r.imageView) ? r.imfAreaPercent : null
+    ),
+    marblingParticleN: rows.map((r) =>
+      isCutView(r.imageView) ? r.marblingParticleN : null
+    ),
+    meanParticleArea: rows.map((r) =>
+      isCutView(r.imageView) ? r.meanParticleArea : null
+    ),
+    spatialUniformity: rows.map((r) =>
+      isCutView(r.imageView) ? r.spatialUniformity : null
+    ),
     fatThicknessMm: rows.map((r) => r.fatThicknessMm),
     grMeasureMm: rows.map((r) => r.grMeasureMm),
     loinEyeAreaCm2: rows.map((r) => r.loinEyeAreaCm2),

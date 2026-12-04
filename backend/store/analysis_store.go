@@ -1,6 +1,9 @@
 package store
 
-import "fmt"
+import (
+	"database/sql"
+	"fmt"
+)
 
 // Analysis é um resultado de inferência persistido.
 type Analysis struct {
@@ -24,14 +27,23 @@ type Analysis struct {
 	ConformationGrade string   `json:"conformationGrade"`
 	ConformationConf  *float64 `json:"conformationConf"`
 	ConformationMap   string   `json:"conformationMap"`
-	AnalyzedAt        string   `json:"analyzedAt"`
-	// campos juntados da carcaça (para tabela/estatística), não persistidos aqui:
+	// Marbling — métricas objetivas de IMF (partículas); não é grau BMS comercial.
+	IMFAreaPercent        *float64 `json:"imfAreaPercent"`
+	MarblingParticleN     *int     `json:"marblingParticleN"`
+	MeanParticleArea      *float64 `json:"meanParticleArea"` // px²
+	ParticleSizeStd       *float64 `json:"particleSizeStd"`
+	SpatialUniformity     *float64 `json:"spatialUniformity"`
+	MarblingMap           string   `json:"marblingMap"`
+	MarblingExperimental  bool     `json:"marblingExperimental"`
+	AnalyzedAt            string   `json:"analyzedAt"`
+	// campos juntados (não persistidos em analyses):
 	PhysicalTag    string   `json:"physicalTag"`
 	Stratum        string   `json:"stratum"`
 	Treatment      string   `json:"treatment"`
 	FatThicknessMM *float64 `json:"fatThicknessMm"`
 	GRMeasureMM    *float64 `json:"grMeasureMm"`
 	LoinEyeAreaCM2 *float64 `json:"loinEyeAreaCm2"`
+	ImageView      string   `json:"imageView"` // images.view — ribeye/loin vs posterior…
 }
 
 func b2i(b bool) int {
@@ -52,8 +64,10 @@ func (s *Store) UpsertAnalysis(a Analysis) (Analysis, error) {
 		 (image_id, carcass_id, fat_percent, background_removed, foreground_frac,
 		  finishing_class, finishing_probs, eg_value, overlay_path, carcass_path,
 		  grade_experimental, conv_perna, conv_lombo, conv_paleta, conformation_index,
-		  conformation_grade, conformation_conf, conformation_map, analyzed_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		  conformation_grade, conformation_conf, conformation_map,
+		  imf_area_percent, marbling_particle_n, mean_particle_area, particle_size_std,
+		  spatial_uniformity, marbling_map, marbling_experimental, analyzed_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(image_id) DO UPDATE SET
 		   fat_percent=excluded.fat_percent,
 		   background_removed=excluded.background_removed,
@@ -71,15 +85,55 @@ func (s *Store) UpsertAnalysis(a Analysis) (Analysis, error) {
 		   conformation_grade=excluded.conformation_grade,
 		   conformation_conf=excluded.conformation_conf,
 		   conformation_map=excluded.conformation_map,
+		   imf_area_percent=excluded.imf_area_percent,
+		   marbling_particle_n=excluded.marbling_particle_n,
+		   mean_particle_area=excluded.mean_particle_area,
+		   particle_size_std=excluded.particle_size_std,
+		   spatial_uniformity=excluded.spatial_uniformity,
+		   marbling_map=excluded.marbling_map,
+		   marbling_experimental=excluded.marbling_experimental,
 		   analyzed_at=excluded.analyzed_at`,
 		a.ImageID, a.CarcassID, a.FatPercent, b2i(a.BackgroundRemoved), a.ForegroundFrac,
 		a.FinishingClass, a.FinishingProbs, a.EGValue, a.OverlayPath, a.CarcassPath,
 		b2i(a.GradeExperimental), a.ConvPerna, a.ConvLombo, a.ConvPaleta, a.ConformationIndex,
-		a.ConformationGrade, a.ConformationConf, a.ConformationMap, a.AnalyzedAt)
+		a.ConformationGrade, a.ConformationConf, a.ConformationMap,
+		a.IMFAreaPercent, a.MarblingParticleN, a.MeanParticleArea, a.ParticleSizeStd,
+		a.SpatialUniformity, a.MarblingMap, b2i(a.MarblingExperimental), a.AnalyzedAt)
 	if err != nil {
 		return Analysis{}, fmt.Errorf("save analysis: %w", err)
 	}
 	return a, nil
+}
+
+// UpsertMarbling grava só as colunas de marbling (módulo IMF em corte).
+// Se a linha de analysis ainda não existe, cria com fat_percent=0.
+func (s *Store) UpsertMarbling(a Analysis) error {
+	if a.ImageID == 0 || a.CarcassID == 0 {
+		return fmt.Errorf("image_id and carcass_id are required")
+	}
+	a.AnalyzedAt = nowISO()
+	_, err := s.db.Exec(
+		`INSERT INTO analyses
+		 (image_id, carcass_id, fat_percent, imf_area_percent, marbling_particle_n,
+		  mean_particle_area, particle_size_std, spatial_uniformity, marbling_map,
+		  marbling_experimental, analyzed_at)
+		 VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(image_id) DO UPDATE SET
+		   imf_area_percent=excluded.imf_area_percent,
+		   marbling_particle_n=excluded.marbling_particle_n,
+		   mean_particle_area=excluded.mean_particle_area,
+		   particle_size_std=excluded.particle_size_std,
+		   spatial_uniformity=excluded.spatial_uniformity,
+		   marbling_map=excluded.marbling_map,
+		   marbling_experimental=excluded.marbling_experimental,
+		   analyzed_at=excluded.analyzed_at`,
+		a.ImageID, a.CarcassID,
+		a.IMFAreaPercent, a.MarblingParticleN, a.MeanParticleArea, a.ParticleSizeStd,
+		a.SpatialUniformity, a.MarblingMap, b2i(a.MarblingExperimental), a.AnalyzedAt)
+	if err != nil {
+		return fmt.Errorf("save marbling: %w", err)
+	}
+	return nil
 }
 
 // scanAnalysisRows lê linhas de análise com os campos juntados da carcaça.
@@ -89,10 +143,15 @@ func (s *Store) queryAnalyses(where string, args ...interface{}) ([]Analysis, er
 		       a.foreground_frac, a.finishing_class, a.finishing_probs, a.eg_value,
 		       a.overlay_path, a.carcass_path, a.grade_experimental,
 		       a.conv_perna, a.conv_lombo, a.conv_paleta, a.conformation_index,
-		       a.conformation_grade, a.conformation_conf, a.conformation_map, a.analyzed_at,
-		       c.physical_tag, c.stratum, c.treatment, c.fat_thickness_mm, c.gr_measure_mm, c.loin_eye_area_cm2
+		       a.conformation_grade, a.conformation_conf, a.conformation_map,
+		       a.imf_area_percent, a.marbling_particle_n, a.mean_particle_area,
+		       a.particle_size_std, a.spatial_uniformity, a.marbling_map,
+		       a.marbling_experimental, a.analyzed_at,
+		       c.physical_tag, c.stratum, c.treatment, c.fat_thickness_mm, c.gr_measure_mm, c.loin_eye_area_cm2,
+		       i.view
 		FROM analyses a
-		JOIN carcasses c ON c.id = a.carcass_id ` + where + `
+		JOIN carcasses c ON c.id = a.carcass_id
+		JOIN images i ON i.id = a.image_id ` + where + `
 		ORDER BY c.physical_tag, a.id`
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
@@ -102,17 +161,27 @@ func (s *Store) queryAnalyses(where string, args ...interface{}) ([]Analysis, er
 	out := []Analysis{}
 	for rows.Next() {
 		var a Analysis
-		var bg, ge int
+		var bg, ge, me int
+		var particleN sql.NullInt64
 		if err := rows.Scan(&a.ID, &a.ImageID, &a.CarcassID, &a.FatPercent, &bg,
 			&a.ForegroundFrac, &a.FinishingClass, &a.FinishingProbs, &a.EGValue,
 			&a.OverlayPath, &a.CarcassPath, &ge,
 			&a.ConvPerna, &a.ConvLombo, &a.ConvPaleta, &a.ConformationIndex,
-			&a.ConformationGrade, &a.ConformationConf, &a.ConformationMap, &a.AnalyzedAt,
-			&a.PhysicalTag, &a.Stratum, &a.Treatment, &a.FatThicknessMM, &a.GRMeasureMM, &a.LoinEyeAreaCM2); err != nil {
+			&a.ConformationGrade, &a.ConformationConf, &a.ConformationMap,
+			&a.IMFAreaPercent, &particleN, &a.MeanParticleArea,
+			&a.ParticleSizeStd, &a.SpatialUniformity, &a.MarblingMap,
+			&me, &a.AnalyzedAt,
+			&a.PhysicalTag, &a.Stratum, &a.Treatment, &a.FatThicknessMM, &a.GRMeasureMM, &a.LoinEyeAreaCM2,
+			&a.ImageView); err != nil {
 			return nil, err
 		}
 		a.BackgroundRemoved = bg == 1
 		a.GradeExperimental = ge == 1
+		a.MarblingExperimental = me == 1
+		if particleN.Valid {
+			n := int(particleN.Int64)
+			a.MarblingParticleN = &n
+		}
 		out = append(out, a)
 	}
 	return out, rows.Err()

@@ -102,12 +102,39 @@ CREATE TABLE IF NOT EXISTS analyses (
     conformation_grade TEXT NOT NULL DEFAULT '',
     conformation_conf  REAL,
     conformation_map   TEXT NOT NULL DEFAULT '',
+    -- Marbling (métricas objetivas de IMF a partir da máscara de gordura)
+    imf_area_percent      REAL,
+    marbling_particle_n   INTEGER,
+    mean_particle_area    REAL,   -- px² (sem escala mm ainda)
+    particle_size_std     REAL,
+    spatial_uniformity    REAL,   -- desvio da % gordura em grades 3×3
+    marbling_map          TEXT NOT NULL DEFAULT '',
+    marbling_experimental INTEGER NOT NULL DEFAULT 1,
     analyzed_at        TEXT NOT NULL,
     UNIQUE (image_id)  -- uma análise corrente por imagem (re-análise substitui)
 );
 
+-- Marbling standalone: amostras de CORTE (ribeye/loin) analisadas fora do
+-- fluxo de carcaça. NÃO depende de batch/carcass — é um módulo autônomo.
+-- carcass_id é opcional (NULL): só para quem quiser correlacionar no Lab depois.
+CREATE TABLE IF NOT EXISTS marbling_samples (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    label               TEXT NOT NULL DEFAULT '',
+    rgb_path            TEXT NOT NULL,           -- caminho relativo (images/marbling/)
+    sha256              TEXT NOT NULL DEFAULT '',
+    carcass_id          INTEGER REFERENCES carcasses(id) ON DELETE SET NULL,
+    map_path            TEXT NOT NULL DEFAULT '',
+    imf_area_percent    REAL,
+    particle_n          INTEGER,
+    mean_particle_area  REAL,
+    particle_size_std   REAL,
+    spatial_uniformity  REAL,
+    experimental        INTEGER NOT NULL DEFAULT 0,
+    analyzed            INTEGER NOT NULL DEFAULT 0,
+    created_at          TEXT NOT NULL,
+    analyzed_at         TEXT NOT NULL DEFAULT ''
+);
+
 CREATE INDEX IF NOT EXISTS idx_carcasses_batch ON carcasses(batch_id);
 CREATE INDEX IF NOT EXISTS idx_images_carcass ON images(carcass_id);
-CREATE INDEX IF NOT EXISTS idx_grades_carcass ON grades(carcass_id);
-CREATE INDEX IF NOT EXISTS idx_grades_session ON grades(session_id);
 CREATE INDEX IF NOT EXISTS idx_analyses_carcass ON analyses(carcass_id);

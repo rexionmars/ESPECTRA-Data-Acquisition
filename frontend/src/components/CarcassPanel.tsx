@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useWebcam } from "@/hooks/useWebcam";
 import { ImageThumb } from "@/components/ImageThumb";
 
-const VIEWS = ["posterior", "lateral", "dorsal", "other"] as const;
+const VIEWS = ["posterior", "lateral", "dorsal", "ribeye", "loin", "other"] as const;
 
 export function CarcassPanel({
   carcass,
@@ -144,6 +144,11 @@ export function CarcassPanel({
               onChange={setView}
               options={VIEWS.map((v) => ({ value: v, label: v }))}
             />
+            {(view === "ribeye" || view === "loin") && (
+              <p className="text-[11px] text-muted-foreground">
+                Cut image for Marbling (IMF) — not the whole-carcass surface.
+              </p>
+            )}
 
             {kinect?.available ? (
               <Button size="sm" variant="secondary" onClick={captureKinect} disabled={kinecting}>
