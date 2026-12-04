@@ -1,16 +1,18 @@
-# Apex
+# ESPECTRA Data Acquisition
 
-[![CI](https://github.com/rexionmars/apex/actions/workflows/ci.yml/badge.svg)](https://github.com/rexionmars/apex/actions/workflows/ci.yml)
-[![Release](https://github.com/rexionmars/apex/actions/workflows/release.yml/badge.svg)](https://github.com/rexionmars/apex/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<p align="center"><img src="frontend/src/assets/brand/espectra-mark-dark.svg" alt="ESPECTRA logo" width="96"></p>
+
+[![CI](https://github.com/rexionmars/ESPECTRA-Data-Acquisition/actions/workflows/ci.yml/badge.svg)](https://github.com/rexionmars/ESPECTRA-Data-Acquisition/actions/workflows/ci.yml)
+[![Release](https://github.com/rexionmars/ESPECTRA-Data-Acquisition/actions/workflows/release.yml/badge.svg)](https://github.com/rexionmars/ESPECTRA-Data-Acquisition/actions/workflows/release.yml)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 **Acquisition, pairing and image analysis of ovine carcasses, with verifiable image–animal–grade association.**
 
-Apex is a cross-platform desktop application for building a carcass image dataset
-and deriving objective measurements from it. Its objective is that the association
-between each **image**, the **animal** it came from, and the **grade** assigned to
-it is recorded at collection time and can be verified, rather than reconstructed
-from filenames afterwards.
+ESPECTRA Data Acquisition is a cross-platform desktop application for building a
+carcass image dataset and deriving objective measurements from it. Its objective
+is that the association between each **image**, the **animal** it came from, and
+the **grade** assigned to it is recorded at collection time and can be verified,
+rather than reconstructed from filenames afterwards.
 
 ---
 
@@ -20,8 +22,8 @@ A previous data-collection effort did not fail because of its machine-learning
 methods. It failed because the image–animal–grade association was not recorded
 during collection. It was reconstructed afterwards, by file order, with duplicated
 and illegible physical tags and a spreadsheet that had no image-name column. In
-Apex, a carcass is registered with a mandatory physical tag before capture, and
-the image is stored with a reference to it in the database.
+ESPECTRA Data Acquisition, a carcass is registered with a mandatory physical tag
+before capture, and the image is stored with a reference to it in the database.
 
 ## What it does
 
@@ -63,10 +65,10 @@ the image is stored with a reference to it in the database.
 ## Download
 
 Pre-built native binaries for **macOS, Windows and Linux** are attached to every
-[release](https://github.com/rexionmars/apex/releases), with the model weights
-already bundled. Grab the archive for your platform, unpack, and run — no build
-tools required (the Python analysis features still need a Python with the
-scientific libraries below).
+[release](https://github.com/rexionmars/ESPECTRA-Data-Acquisition/releases), with
+the model weights already bundled. Grab the archive for your platform, unpack,
+and run — no build tools required (the Python analysis features still need a
+Python with the scientific libraries below).
 
 ## Building from source
 
@@ -106,9 +108,11 @@ A full user & reference manual (LaTeX book, with screenshots) is in
 Fat segmentation and verifiable pairing are validated/guaranteed. The **finishing
 and conformation grades are experimental estimates, not validated** — the
 project's oracle experiment showed conformation is not reliably recoverable from a
-single 2D image at n=22. Apex marks these in amber throughout, and the dataset it
-builds is intended to support their validation. See Station 13 of the manual.
+single 2D image at n=22. ESPECTRA marks these in amber throughout, and the
+dataset it builds is intended to support their validation. See Station 13 of
+the manual.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Copyright (C) 2026 PAVIC/UFPI. Licensed under the GNU Affero General Public
+License v3.0 (AGPL-3.0); see [LICENSE](LICENSE).
